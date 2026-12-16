@@ -1,0 +1,13 @@
+# 禁止上傳金鑰與本機環境檔
+key.txt
+.env
+.env.*
+__pycache__/
+*.pyc
+python_portable/
+_backup_*/
+*.bat
+*.ps1
+檢測結果報告.txt
+離線單檔展示版.html
+.DS_Store

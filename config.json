@@ -1,0 +1,12 @@
+{
+  "gemini_models": [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3-flash",
+    "gemini-4-hydrogen",
+    "gemini-2.5-flash"
+  ],
+  "software_sic_prefixes": ["737"],
+  "software_sic_exact": ["7841", "7997", "4813"]
+}

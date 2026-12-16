@@ -1,0 +1,2 @@
+# 零外部套件依賴（僅使用 Python 3 標準函式庫）
+# 保留此檔讓 Render / Railway 等平台自動辨識為 Python 專案

@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>軟體定價財務分析｜SEC 財報診斷與現金流模擬</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark">PF</span>
+      <span class="brand-title">軟體定價財務分析</span>
+    </div>
+
+    <div class="topbar-search">
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <input id="tickerSearch" type="text" placeholder="輸入美股代號查詢 SEC 10-K (如 MSFT, INTU, NFLX)..." autocomplete="off" />
+          <div id="searchDropdown" class="search-dropdown hidden"></div>
+        </div>
+        <button id="btnFetchSec" class="btn-primary" type="button">查詢</button>
+      </div>
+      <div id="fetchStatus" class="fetch-status"></div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btnOpenTour" class="btn-ghost" type="button">計算方法</button>
+      <button id="btnOpenAiDrawer" class="btn-ai-toggle" type="button">
+        <span id="aiToggleDot" class="ai-dot offline"></span>
+        <span>AI 分析</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="watchlist-sidebar" aria-label="觀察清單">
+      <div class="watchlist-header">
+        <span>觀察清單</span>
+        <span id="watchlistCount" class="watchlist-count">11</span>
+      </div>
+      <div id="presetPills" class="watchlist-list"></div>
+    </aside>
+
+    <main class="main-stage main-content">
+      <section id="secBanner" class="company-header">
+        <div class="company-top">
+          <div class="company-id-left">
+            <div class="company-title-row">
+              <h1 id="compTitle" class="comp-title">載入中...</h1>
+              <span id="compTickerTag" class="comp-ticker-tag">--</span>
+            </div>
+            <div class="comp-meta-row">
+              <span id="compCategory">--</span>
+              <span class="meta-sep">·</span>
+              <span id="compSicBadge">--</span>
+              <span class="meta-sep">·</span>
+              <span id="compQuadrantBadge">--</span>
+              <span class="meta-sep">·</span>
+              <span>單位：<span id="compUnit">--</span></span>
+              <span class="meta-sep">·</span>
+              <span id="compLatestPeriod">最新財年：--</span>
+              <span class="meta-sep">·</span>
+              <a id="compSourceLink" href="#" target="_blank" rel="noopener" class="source-link">官方財報 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="industryWarnBanner" class="industry-warn hidden">
+          <strong>產業分類提醒：</strong><span id="industryWarnText"></span>
+        </div>
+
+        <nav class="main-tabs-bar" role="tablist" aria-label="主要分析視圖">
+          <button class="main-tab-btn active" role="tab" aria-selected="true" data-main-tab="overview" type="button">總覽與財報診斷</button>
+          <button class="main-tab-btn" role="tab" aria-selected="false" data-main-tab="statements" type="button">歷年財報數據</button>
+          <button class="main-tab-btn" role="tab" aria-selected="false" data-main-tab="stress" type="button">現金流壓力模擬</button>
+          <span class="tab-hint-tip">反白畫面文字可呼叫 AI 解讀</span>
+        </nav>
+      </section>
+
+      <!-- TAB 1: Executive Overview, 5 KPIs, Forensic Alerts & Financial Health Summary -->
+      <div id="tabPanelOverview" class="tab-panel" data-context-label="總覽與財報診斷">
+        <div class="kpi-grid">
+          <div class="kpi-card" title="來源：最近一期 10-K 或決算短信損益表營收">
+            <div class="kpi-label">最近財年營收</div>
+            <div id="kpiRev" class="kpi-value">--</div>
+            <div id="kpiRevSub" class="kpi-sub">--</div>
+          </div>
+          <div class="kpi-card" title="來源：營業利益與稅後淨利">
+            <div class="kpi-label">營業利益 / 稅後淨利</div>
+            <div id="kpiOpNi" class="kpi-value">--</div>
+            <div id="kpiOpNiSub" class="kpi-sub">--</div>
+          </div>
+          <div class="kpi-card" title="來源：營業活動淨現金流 (OCF)">
+            <div class="kpi-label">營業現金流 (OCF)</div>
+            <div id="kpiOcf" class="kpi-value">--</div>
+            <div id="kpiOcfSub" class="kpi-sub">--</div>
+          </div>
+          <div class="kpi-card" title="公式：(現金＋短期投資) ÷ 流動負債">
+            <div class="kpi-label">現金 / 流動負債倍數</div>
+            <div id="kpiBuffer" class="kpi-value">--</div>
+            <div id="kpiBufferSub" class="kpi-sub">--</div>
+          </div>
+          <div class="kpi-card" title="公式：帳上現金 ÷ [(年營收 - 營業利益) ÷ 12]">
+            <div class="kpi-label">零營收現金支撐月數</div>
+            <div id="kpiRunway" class="kpi-value">--</div>
+            <div id="kpiRunwaySub" class="kpi-sub">--</div>
+          </div>
+        </div>
+
+        <section class="grid-two overview-split">
+          <div class="panel-card">
+            <div class="card-header">
+              <div>
+                <h3>財報異常偵測</h3>
+                <p class="card-sub">跨表比對稅後淨利、營業利益、營業現金流與遞延收入變化</p>
+              </div>
+            </div>
+            <div id="alertsList" class="alerts-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <div>
+                <h3>財務體質摘要</h3>
+                <p class="card-sub">依最近期審計財報計算之流動性與定價適配評估</p>
+              </div>
+            </div>
+            <div id="quantVerdictContent" class="quant-content"></div>
+
+            <div class="context-note-box">
+              <div class="context-note-title">企業背景與財報附註摘要</div>
+              <p id="compNote" class="comp-note"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: Multi-Year Audited Statements & Trends -->
+      <div id="tabPanelStatements" class="tab-panel hidden" data-context-label="歷年財報數據">
+        <section id="secForensics" class="grid-two statements-split">
+          <div class="panel-card">
+            <div class="card-header">
+              <div>
+                <h3>歷年損益與現金流趨勢</h3>
+                <p class="card-sub">對照帳面獲利與營業現金流走勢</p>
+              </div>
+              <div id="finChartTabs" class="tab-group">
+                <button class="tab-btn active" data-chart-mode="profit_cash" type="button">損益與營業現金流</button>
+                <button class="tab-btn" data-chart-mode="balance_def" type="button">現金與遞延收入</button>
+              </div>
+            </div>
+            <div class="canvas-wrap canvas-wrap-statements">
+              <canvas id="finChart"></canvas>
+            </div>
+            <div class="chart-legend" id="finLegend"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <div>
+                <h3>歷年審計財報明細</h3>
+                <p class="card-sub">SEC / 東京證交所官方年報序列（依公司財報貨幣單位）</p>
+              </div>
+            </div>
+            <div class="table-wrap table-wrap-tall">
+              <table id="finTable">
+                <thead>
+                  <tr>
+                    <th>財年</th>
+                    <th>營收</th>
+                    <th>營業利益</th>
+                    <th>稅後淨利</th>
+                    <th>營業現金流</th>
+                    <th>現金儲備</th>
+                    <th>流動負債</th>
+                    <th>遞延收入</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: 36-Month Cash-Flow Stress Test & Pricing Fit Matrix -->
+      <div id="tabPanelStress" class="tab-panel hidden" data-context-label="現金流壓力模擬">
+        <section id="secStress" class="panel-card stress-section">
+          <div class="card-header stress-header">
+            <div>
+              <h3>36 個月現金流壓力模擬</h3>
+              <p class="card-sub">
+                第 0 月現金與月營運成本取自最近期審計財報，模擬三種定價模式下之 36 個月現金水位變化。
+              </p>
+            </div>
+            <button id="btnResetSliders" class="btn-secondary" type="button">重設預設值</button>
+          </div>
+
+          <div class="stress-workspace">
+            <div class="stress-control-rail" id="simpleControls">
+              <div class="simple-group">
+                <div class="simple-label">1. 商業模式</div>
+                <div class="seg-btns seg-btns-rail" id="segScenario">
+                  <button type="button" class="seg-btn" data-scenario="b2b">B2B 企業軟體<small>平台抽成 0%・長約為主</small></button>
+                  <button type="button" class="seg-btn" data-scenario="b2c">B2C 消費軟體<small>平台抽成 15%・退訂敏感</small></button>
+                  <button type="button" class="seg-btn" data-scenario="game">買斷作品＋擴充<small>單次銷售為主</small></button>
+                </div>
+              </div>
+
+              <div class="simple-group">
+                <div class="simple-label">2. 產品黏著度</div>
+                <div class="seg-btns seg-btns-rail" id="segStickiness">
+                  <button type="button" class="seg-btn" data-sticky="high">高黏著度 (9.0)<small>高頻必需・轉換成本高</small></button>
+                  <button type="button" class="seg-btn" data-sticky="mid">中等黏著度 (6.0)<small>常用但存在替代方案</small></button>
+                  <button type="button" class="seg-btn" data-sticky="low">低黏著度 (3.5)<small>低頻使用・替換門檻低</small></button>
+                </div>
+              </div>
+
+              <div class="simple-group">
+                <div class="simple-label">3. 起始現金水位</div>
+                <div class="seg-btns seg-btns-rail" id="segCash">
+                  <button type="button" class="seg-btn" data-cash="1.0">實際財報現金 (1.00x)<small>套用資產負債表現金水位</small></button>
+                  <button type="button" class="seg-btn" data-cash="0.30">低現金壓力測試 (0.30x)<small>測試低資本緩衝情境</small></button>
+                </div>
+              </div>
+
+              <details id="advSlidersWrap" class="adv-sliders-wrap">
+                <summary>進階參數微調 (5 項)</summary>
+                <div class="sliders-grid sliders-grid-rail">
+                  <div class="slider-item">
+                    <div class="slider-top">
+                      <label for="slNecessity">產品不可取代度</label>
+                      <span id="valNecessity" class="slider-val">--</span>
+                    </div>
+                    <input id="slNecessity" type="range" min="1" max="10" step="0.1" value="7.5" />
+                    <div class="slider-hint">由預載基準或遞延佔比與營業利益率初估，影響價格防禦力。</div>
+                  </div>
+
+                  <div class="slider-item">
+                    <div class="slider-top">
+                      <label for="slFatigue">預期性訂閱疲勞阻抗</label>
+                      <span id="valFatigue" class="slider-val">--</span>
+                    </div>
+                    <input id="slFatigue" type="range" min="0" max="45" step="1" value="18" />
+                    <div class="slider-hint">預設分級 14% / 22% / 30%，反映新客因訂閱負擔產生之獲客折損。</div>
+                  </div>
+
+                  <div class="slider-item">
+                    <div class="slider-top">
+                      <label for="slSilentChurn">第 12 個月沈默扣款流失</label>
+                      <span id="valSilentChurn" class="slider-val">--</span>
+                    </div>
+                    <input id="slSilentChurn" type="range" min="0" max="45" step="1" value="22" />
+                    <div class="slider-hint">預設分級 14% / 24% / 34%，反映低使用率用戶之退訂清算。</div>
+                  </div>
+
+                  <div class="slider-item">
+                    <div class="slider-top">
+                      <label for="slToll">通路平台抽成比例</label>
+                      <span id="valToll" class="slider-val">--</span>
+                    </div>
+                    <input id="slToll" type="range" min="0" max="30" step="1" value="15" />
+                    <div class="slider-hint">如 App Store 抽成 15%–30%；純 B2B 或非行動應用應設為 0%。</div>
+                  </div>
+
+                  <div class="slider-item slider-highlight">
+                    <div class="slider-top">
+                      <label for="slCashScale">起始現金規模係數</label>
+                      <span id="valCashScale" class="slider-val">--</span>
+                    </div>
+                    <input id="slCashScale" type="range" min="0.2" max="1.5" step="0.05" value="1.0" />
+                    <div class="slider-hint">1.00x 為實際財報現金；調降可觀察流動性受壓下之資金風險。</div>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div class="sim-visual-grid">
+              <div class="sim-chart-box">
+                <div class="subpanel-title">36 個月現金儲備軌跡（含 3 個月安全底線）</div>
+                <div class="canvas-wrap-tall">
+                  <canvas id="jcurveChart"></canvas>
+                </div>
+                <div id="simSummaryCards" class="sim-summary-grid"></div>
+              </div>
+
+              <div class="sim-matrix-box">
+                <div class="subpanel-title">定價模式適配矩陣</div>
+                <div class="canvas-wrap-tall">
+                  <canvas id="matrixChart"></canvas>
+                </div>
+                <div id="matrixReadout" class="matrix-readout"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="model-boundary-note">
+            <strong>模型邊界說明：</strong>此區為敏感度壓力測試（第 0 月現金與月營運成本鎖定審計財報，安全底線為 <code>max(月營運成本×3, 流動負債×0.30)</code>），用以比較不同定價路徑下的流動性安全邊際，非個股財務預測。
+          </div>
+        </section>
+      </div>
+
+      <footer class="app-footer">
+        數據來源：U.S. SEC EDGAR XBRL 與東京證交所決算短信｜實證文獻：呂理靖 (2025)、姚柏宏 (2025)、范羽忻 (2025)、黎昆汀 (2026)
+      </footer>
+    </main>
+  </div>
+
+  <!-- Right-Side Slide-Out AI Financial Analyst Drawer -->
+  <div id="aiDrawerBackdrop" class="ai-drawer-backdrop hidden"></div>
+  <aside id="aiDrawer" class="ai-drawer" aria-hidden="true" aria-label="AI 財務分析">
+    <div class="ai-drawer-header">
+      <div class="ai-drawer-title-group">
+        <h3>AI 財務分析</h3>
+        <span id="aiDrawerCompanyBadge" class="drawer-ticker-tag">--</span>
+      </div>
+      <div class="ai-drawer-header-actions">
+        <button id="btnClearAiOutput" class="btn-icon-sm" title="清除目前分析紀錄" type="button">清空</button>
+        <button id="btnCloseAiDrawer" class="btn-icon-sm" title="關閉分析面板 (Esc)" type="button">&times;</button>
+      </div>
+    </div>
+
+    <div class="ai-key-section">
+      <div class="ai-key-summary-row">
+        <div id="aiModeBadge" class="ai-mode-badge offline">目前：未設定 API Key（僅顯示本地數據計算）</div>
+        <button id="btnToggleKeyPanel" class="btn-link-sm" type="button">API 金鑰設定 ▾</button>
+      </div>
+
+      <div id="aiKeyPanel" class="ai-key-panel hidden">
+        <div class="key-input-row">
+          <input id="geminiKeyInput" type="password" placeholder="貼上 Google Gemini API Key" autocomplete="off" />
+          <button id="btnToggleKey" class="btn-icon" title="顯示或隱藏金鑰" type="button">顯示</button>
+        </div>
+
+        <label class="remember-key-row">
+          <input id="chkRememberKey" type="checkbox" />
+          <span>記住在此裝置（未勾選則僅存於本次分頁，關閉即自動清除）</span>
+        </label>
+
+        <div class="key-action-row">
+          <button id="btnSaveKey" class="btn-primary btn-sm" type="button">套用金鑰</button>
+          <button id="btnClearKey" class="btn-clear-key btn-sm" type="button">清除金鑰</button>
+        </div>
+
+        <details class="tavily-toggle">
+          <summary>進階選填：Tavily 網頁檢索 Key</summary>
+          <div class="key-input-row" style="margin-top:6px;">
+            <input id="tavilyKeyInput" type="password" placeholder="選填：tvly-...（未填則自動使用 Google News + SEC）" autocomplete="off" />
+            <button id="btnSaveTavily" class="btn-secondary btn-sm" type="button">套用</button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="ai-drawer-chips">
+      <button class="chip-btn" type="button" data-prompt="請解析目前標的的 5 項核心財務指標、3 個月營運安全紅線及現行壓力測試參數的財務邏輯與判讀重點。">指標與公式拆解</button>
+      <button class="chip-btn" type="button" data-prompt="請查證這家公司真實的商業模式（純 B2B 企業訂閱、B2C 消費訂閱、買斷制還是非軟體業？有無 App Store/Google 抽成？），評估目前模擬參數是否合理，並在最後一行建議最符合現實的參數。">商業模式與參數校準</button>
+      <button class="chip-btn" type="button" data-prompt="請檢索這家公司的真實營收構成與近年關鍵歷史事件（如非經常性損益、定價爭議或監管審查），並對應實證文獻提出財務管理分析。">財報附註與事件查核</button>
+      <button class="chip-btn" type="button" data-prompt="請結合目前標的的流動性緩衝與產品不可取代性，與 Adobe (2013)、Celsys 及微軟 B2B/B2C 對照，提出純訂閱、並行與買斷擴充三種路徑的客觀風險權衡結論。">定價模式對照評估</button>
+    </div>
+
+    <div id="aiOutput" class="ai-output empty-state">
+      點擊上方分析主題、輸入問題，或反白左側畫面上任何指標與文字，即可進行 AI 財報分析。
+    </div>
+
+    <div class="ai-drawer-footer">
+      <div id="aiQuoteChip" class="ai-quote-chip hidden">
+        <span id="aiQuoteText"></span>
+        <button id="btnClearQuote" type="button" title="移除引用">&times;</button>
+      </div>
+      <div class="prompt-input-row">
+        <div id="aiGrip" class="ai-grip" title="按住往上拉可放大輸入框"></div>
+        <textarea id="aiQuestion" rows="2" placeholder="輸入想查證的公司背景、財報名詞或壓力測試疑問..."></textarea>
+        <button id="btnAskAi" class="btn-primary btn-ask" type="button">送出分析</button>
+        <button id="btnSuggestAi" class="btn-secondary btn-ask" type="button">請 AI 建議參數</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Floating Highlight-to-Ask Button -->
+  <button id="aiSelectionTooltip" class="ai-sel-tooltip hidden" type="button">問 AI 解讀</button>
+
+  <!-- Methodology & Formula Modal -->
+  <div id="methodologyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">計算方法與異常偵測規則</h3>
+        <button id="btnCloseModal" class="btn-icon-sm" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-section">
+          <h4>1. 五大核心指標與安全底線公式</h4>
+          <ul>
+            <li><strong>實質月營運成本</strong>：<code>(最近財年營收 − 最近財年營業利益) ÷ 12</code></li>
+            <li><strong>零營收現金支撐月數</strong>：<code>(現金＋短期投資) ÷ 月營運成本</code></li>
+            <li><strong>現金緩衝倍數</strong>：<code>(現金＋短期投資) ÷ 流動負債</code></li>
+            <li><strong>3 個月償債安全底線</strong>：<code>max(月營運成本 × 3, 流動負債 × 0.30)</code></li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <h4>2. 財報異常偵測規則</h4>
+          <ul>
+            <li><strong>淨利與現金流背離偵測</strong>：稅後淨利年減 ≥ 18%，且同期營業現金流 (OCF) 成長 ≥ 5% 或營業利益遠優於淨利，提示屬業外一次性損益影響而非本業惡化。</li>
+            <li><strong>訂閱轉型遞延效應偵測</strong>：營業利益年減 ≥ 22% 且遞延收入年增 ≥ 15%，反映權責發生制分期攤提造成之損益過渡現象。</li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <h4>3. 操作與金鑰安全</h4>
+          <ul>
+            <li><strong>反白提問</strong>：反白左側畫面任何指標名稱或數據，點擊浮出之「問 AI 解讀」即可由右側面板說明。</li>
+            <li><strong>API 金鑰管理</strong>：預設僅暫存於本次分頁記憶體（關閉即清除）；僅於勾選「記住在此裝置」時才會保存於瀏覽器本機。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!--OFFLINE_PRESETS_HOOK-->
+  <script src="app.js?v=2"></script>
+</body>
+</html>
